@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+
 import Link from "next/link";
 import {
   FiChevronLeft,
@@ -13,11 +13,12 @@ import {
 } from "react-icons/fi";
 import { primaryRoutes, secondaryRoutes } from "@/config/route";
 import type { DashboardRoute } from "@/config/route";
+import { createClient } from "@/lib/supabase/client";
 import { useProjects } from "@/context/ProjectContext";
 import { useTasks } from "@/context/TaskContext";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import WorkspaceSwitcher from "@/components/layout/WorkspaceSwitcher";
-import ConfirmDialog from "@/components/ConfirmDialog";
+
 
 type NavigationLinkProps = {
   route: DashboardRoute;
@@ -92,12 +93,14 @@ export default function Sidebar({
   const { projects } = useProjects();
   const { tasks } = useTasks();
   const { activeWorkspace, openUpgradeModal } = useWorkspace();
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
+
 
   const openTasksCount = tasks.filter((t) => t.status !== "done").length;
 
-  const handleSignOut = () => {
-    window.location.href = "/sign-out";
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    window.location.href = "/login";
   };
 
   return (
@@ -223,7 +226,7 @@ export default function Sidebar({
           {/* Sign Out Button */}
           <button
             type="button"
-            onClick={() => setConfirmSignOut(true)}
+            onClick={handleSignOut}
             className={`group flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors w-full cursor-pointer ${
               collapsed ? "justify-center px-0 h-10 w-10 mx-auto" : ""
             }`}
@@ -240,17 +243,7 @@ export default function Sidebar({
         </div>
       </aside>
 
-      {/* Sign Out Confirmation Dialog */}
-      {confirmSignOut && (
-        <ConfirmDialog
-          title="Sign out of Track?"
-          description="You will be signed out of your current session. All your local workspace data remains safely preserved in this browser."
-          confirmLabel="Sign out"
-          tone="danger"
-          onCancel={() => setConfirmSignOut(false)}
-          onConfirm={handleSignOut}
-        />
-      )}
+
     </>
   );
 }
