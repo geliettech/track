@@ -68,7 +68,7 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 | [React 19](https://react.dev/) | UI development |
 | [TypeScript](https://www.typescriptlang.org/) | Type safety (strict mode) |
 | [Tailwind CSS 4](https://tailwindcss.com/) | Styling and responsive design |
-| [Supabase](https://supabase.com/) | Authentication and session management |
+| [Supabase Auth](https://supabase.com/) | Authentication and session management |
 | [React Icons](https://react-icons.github.io/react-icons/) | Icon library |
 | `uuid` | Unique task identifiers |
 | React Context | Application state management |

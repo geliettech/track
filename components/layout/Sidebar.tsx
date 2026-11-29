@@ -208,21 +208,7 @@ export default function Sidebar({
               onNavigate={onClose}
             />
           ))}
-          {!collapsed && (
-            <div className="mt-2 flex items-center gap-2.5 rounded-xl border border-line bg-surface-muted/60 p-2">
-              <div className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent text-[11px] font-bold text-white">
-                JD
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-ink">
-                  Jordan Davis
-                </p>
-                <p className="truncate text-[10px] text-muted">
-                  {activeWorkspace.name} · {activeWorkspace.role}
-                </p>
-              </div>
-            </div>
-          )}
+       
           {/* Sign Out Button */}
           <button
             type="button"
