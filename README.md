@@ -18,25 +18,30 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 - [Project Structure](#project-structure)
 - [Data Storage and Privacy](#data-storage-and-privacy)
 - [Git Workflow](#git-workflow)
+- [Production Build](#production-build)
 - [Deployment](#deployment)
+- [License](#license)
 
 ---
 
 ## Features
 
 ### Dashboard and Productivity
+
 - **Overview Dashboard:** Summary cards, priority metrics, completion statistics, due-date tracking, and searchable task views.
 - **Task Management:** Create, edit, move, complete, reopen, and delete tasks.
 - **Project Workspaces:** Organize tasks by project with project-level progress tracking.
 - **Activity Tracking:** Monitor workspace activities through an activity feed.
 
 ### Workspace Management
-- Dedicated navigation for Overview, My Tasks, Projects, Calendar, Activity, Workspace, Settings, Notifications, Messages, and Users.
+
+- Dedicated navigation for Overview, My Tasks, Projects, Calendar, Activity, and Settings.
 - Multi-workspace support with workspace creation and switching.
 - Subscription tiers (Free, Pro, and Business) with upgrade modal functionality.
 - Collapsible desktop sidebar and responsive mobile navigation.
 
 ### Authentication and Security
+
 - Supabase-powered authentication.
 - User registration and sign-in.
 - Email verification.
@@ -45,6 +50,7 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 - Authentication completion and error handling.
 
 ### User Experience
+
 - Responsive interface for desktop, tablet, and mobile.
 - Light and dark theme support.
 - Persistent browser-based storage for tasks, projects, workspaces, and activity data.
@@ -72,67 +78,11 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 
 ## Getting Started
 
-### Prerequisites
+### Source Code Access
 
-Ensure you have the following installed:
+Track is maintained in a read-only GitHub repository. Direct cloning and direct repository contributions are not available.
 
-- Node.js 20.9 or later
-- npm
-- Git
-- A Supabase project
-
-### Installation
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/geliettech/track.git
-   ```
-
-2. Navigate to the project directory:
-
-   ```bash
-   cd track
-   ```
-
-3. Install dependencies:
-
-   ```bash
-   npm install
-   ```
-
-4. Configure your environment variables (see [Environment Variables](#environment-variables)).
-
-5. Start the development server:
-
-   ```bash
-   npm run dev
-   ```
-
-6. Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## Environment Variables
-
-Track uses Supabase for authentication.
-
-Create a `.env.local` file in the project root by copying `.env.sample`:
-
-```bash
-cp .env.sample .env.local
-```
-
-Add your Supabase project credentials:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your-project-url
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
-```
-
-These environment variables are used by the browser client, server client, and session proxy located in `lib/supabase/`.
-
-**Important:** Never expose your Supabase secret or service-role key in client-side code or commit private credentials to GitHub.
+To work on the project, obtain the source code and the necessary development access through the repository owner or an authorized contributor.
 
 ---
 
@@ -276,23 +226,27 @@ The following information is persisted locally:
 
 ## Git Workflow
 
-Track follows a feature-branch workflow to keep development organized and maintain a stable main branch.
+Track follows an issue based development workflow to keep development organized and maintain a stable `main` branch.
 
 ### Branch Naming Convention
 
-Use descriptive branch names with the appropriate prefix and GitHub issue number.
+Use descriptive branch names with the corresponding GitHub issue number.
 
-| Type | Prefix | Example |
-|---|---|---|
-| New feature | `feature/` | `feature/issue-123-auth` |
-| Bug fix | `fix/` | `fix/issue-124-login` |
-| Refactoring | `refactor/` | `refactor/issue-125-api` |
-| Documentation | `docs/` | `docs/issue-126-readme` |
-| Maintenance / Chores | `chore/` | `chore/issue-127-readme` |
+Do not use additional type prefixes.
 
-### Creating a Branch from an Issue
+| Type | Example |
+|---|---|
+| New feature | `123-auth` |
+| Bug fix | `124-login` |
+| Refactoring | `125-api` |
+| Documentation | `126-readme` |
+| Maintenance / Chores | `127-readme` |
 
-1. Make sure your working tree is clean:
+### Switching to an Issue Branch
+
+When working on an existing GitHub issue, follow these steps to switch to its corresponding branch.
+
+1. Check your working tree:
 
    ```bash
    git status
@@ -301,30 +255,39 @@ Use descriptive branch names with the appropriate prefix and GitHub issue number
 2. Switch to the main branch:
 
    ```bash
-   git switch main
+   git checkout main
    ```
 
-3. Pull the latest changes:
+3. Fetch the latest changes from the remote repository:
 
    ```bash
-   git pull origin main
+   git fetch origin
    ```
 
-4. Create a branch using the appropriate naming convention:
+4. Check out the branch associated with the GitHub issue:
 
    ```bash
-   git switch -c feature/issue-123-auth
+   git checkout <issue-branch>
    ```
 
-5. Push your branch to GitHub:
+5. Confirm that you are on the correct branch:
 
    ```bash
-   git push -u origin feature/issue-123-auth
+   git branch --show-current
    ```
+
+Replace `<issue-branch>` with the actual branch name created for the issue.
+
+
+### Creating a New Branch
+
+If a branch has not already been created for the issue, create one from create branch botton on issue on github.
+
+
 
 ### Commit Message Convention
 
-Use clear, descriptive commit messages.
+Use clear, descriptive commit messages following conventional commit prefixes.
 
 ```text
 feat: add user authentication
@@ -334,13 +297,26 @@ docs: update project README
 chore: update dependencies
 ```
 
+| Prefix | Purpose |
+|---|---|
+| `feat:` | Introduce a new feature |
+| `fix:` | Fix a bug |
+| `refactor:` | Improve existing code without changing functionality |
+| `docs:` | Documentation changes |
+| `style:` | Code formatting and styling changes |
+| `test:` | Add or update tests |
+| `chore:` | Maintenance tasks and dependencies |
+
 ### Pull Requests
 
-- Create pull requests against `main`.
+- Associate every contribution with an existing GitHub issue.
+- Follow the issue branch naming convention.
+- Keep changes focused on the assigned issue.
+- Submit proposed changes through the repository's approved contribution process.
+- Include a clear description of the changes.
 - Reference the associated GitHub issue.
-- Keep pull requests focused on a single issue or related task.
-- Provide a clear description of the changes.
-- Test your changes before requesting a review.
+- Test your changes before submitting them.
+- Direct pushes to the read-only repository are not permitted.
 
 ---
 
@@ -363,8 +339,8 @@ Track can be deployed to platforms that support Next.js applications, including 
 
 ### Deployment Steps
 
-1. Push your changes to GitHub.
-2. Import the repository into Vercel.
+1. Obtain the necessary deployment access.
+2. Configure the project in Vercel.
 3. Configure the required environment variables:
 
    ```env
