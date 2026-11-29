@@ -3,7 +3,6 @@ name: Automatically Create Issue Branch
 
 on:
   issues:
-    types: [assigned]
 
 permissions:
   contents: write
