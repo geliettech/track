@@ -20,14 +20,6 @@ jobs:
         with:
           script: |
             const issue = context.payload.issue;
-
-            // Ensure the issue has an assignee
-            if (!issue.assignee) {
-              core.info("Issue has no assignee. Skipping.");
-              return;
-            }
-
-            // Get issue labels
             const labels = issue.labels.map(label =>
               label.name.toLowerCase()
             );
@@ -51,19 +43,17 @@ jobs:
               }
             }
 
-            // Convert issue title into a safe branch slug
+            // Convert issue title to a safe slug
             const slug = issue.title
               .toLowerCase()
               .trim()
               .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-+|-+$/g, "");
+              .replace(/^-|-$/g, "");
 
             // Generate branch name
             const branchName = `${prefix}${issue.number}-${slug}`;
 
-            core.info(`Branch name: ${branchName}`);
-
-            // Get repository default branch
+            // Get repository's default branch
             const { data: repo } =
               await github.rest.repos.get(context.repo);
 
@@ -84,7 +74,7 @@ jobs:
                 sha: base.commit.sha
               });
 
-              core.info(`Successfully created: ${branchName}`);
+              core.info(`Created branch: ${branchName}`);
 
             } catch (error) {
               if (error.status === 422) {
