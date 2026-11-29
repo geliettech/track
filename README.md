@@ -2,28 +2,43 @@
 
 Track is a responsive productivity dashboard for planning, prioritizing, and tracking work across projects. The app combines a task overview, project workspaces, and a polished dashboard shell in a modern Next.js interface.
 
-> Track is a frontend-only project. Its authentication screens are UI-only and do not create accounts, send email, manage sessions, or change passwords. There is no backend or cloud sync. Tasks, project data, and activity are stored in the browser with `localStorage`.
+> Track uses [Supabase](https://supabase.com/) for authentication (sign up, sign in, password recovery, email verification, and session refresh). Task, project, workspace, and activity data are stored in the browser with `localStorage`; there is no database or cloud sync for that content.
 
 ## Features
 
 - **Overview dashboard:** summary cards, priority and completion metrics, due-date tracking, and searchable task views.
+- **Task management:** create, edit, move, complete, reopen, and delete tasks with titles, descriptions, priorities, statuses, due dates, and project assignments.
 - **Project workspaces:** grouped task views with project-level progress and organization.
-- **Task management:** create and edit tasks with titles, descriptions, priorities, statuses, due dates, and project assignments.
-- **Workspace navigation:** dedicated routes for Overview, Projects, Calendar, Messages, Notifications, Activity, Workspace, Users, and Settings.
+- **Workspace navigation:** dedicated routes for Overview, My Tasks, Projects, Calendar, Activity, Workspace, Settings, Notifications, Messages, and Users.
+- **Multi-workspace support:** switch between workspaces, create new ones, and gate features by tier (free / pro / business) with an upgrade modal.
 - **Responsive layout:** collapsible sidebar for desktop and a mobile-friendly navigation drawer.
 - **Theme switching:** light and dark mode support built into the dashboard shell.
-- **Authentication UI:** responsive sign-in, registration, recovery, verification, and account-status screens prepared for a future auth provider.
-- **Browser persistence:** task lists, projects, and activity feed are saved locally in the browser.
+- **Supabase authentication:** real sign-in, registration, recovery, verification, and account-status screens backed by Supabase Auth.
+- **Browser persistence:** task lists, projects, workspaces, and the activity feed are saved locally in the browser.
 
-The app includes sample tasks, projects, and workspace content to demonstrate the interface without connecting to any external services. Authentication forms validate input but clearly report that authentication is not connected; no account or email action is simulated.
+The app ships with sample tasks, projects, and workspace content to demonstrate the interface.
 
 ## Tools
-- Next.js 16 with the App Router.
-- React 19.
-- TypeScript
-- Tailwind CSS 4.
-- React Context for task and project state.
 
+- [Next.js](https://nextjs.org/) 16 with the App Router.
+- [React](https://react.dev/) 19.
+- TypeScript (strict mode) across the app.
+- [Tailwind CSS](https://tailwindcss.com/) 4.
+- [Supabase](https://supabase.com/) (`@supabase/ssr`, `@supabase/supabase-js`) for authentication.
+- [React Icons](https://react-icons.github.io/react-icons/).
+- `uuid` for task identifiers.
+- React Context for task, project, workspace, and theme state.
+
+## Environment variables
+
+Authentication requires a Supabase project. Copy `.env.sample` to `.env.local` and provide:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=your-project-url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+```
+
+These values are read by the browser client, the server client, and the session proxy in `lib/supabase/`.
 
 ## Authentication routes
 
@@ -34,22 +49,26 @@ The app includes sample tasks, projects, and workspace content to demonstrate th
 - `/reset-password` — choose a new password; use `?status=expired` to display an expired-link state
 - `/verify-email` — verification instructions and resend UI
 - `/verify-email/expired` — expired verification-link state
+- `/auth/confirm` — route handler that verifies the Supabase OTP token (`email` and `recovery` types) and redirects to `/overview` or `/reset-password`
 - `/auth/callback` — provider callback placeholder
 - `/auth/error` — generic authentication error
-- `/unauthorized` — access-restricted state
-- `/sign-out` — sign-out placeholder
 
-Form rules are centralized in `components/auth/auth-validation.ts`. The auth routes and components use strict TypeScript; the existing dashboard remains JavaScript. Reusable provider-confirmed completion views are in `components/auth/AuthCompletion.tsx`. Provider-specific requests and verified success states should be connected only after an authentication provider is selected; this phase does not establish a session or treat a URL parameter as proof of verification.
+Form rules are centralized in `components/auth/auth-validation.ts`. Reusable provider-confirmed completion views are in `components/auth/AuthCompletion.tsx`. The dashboard is protected in `app/(dashboard)/layout.tsx`, which reads the Supabase session and redirects unauthenticated users to `/login`.
+
+## Dashboard routes
+
+`overview`, `tasks`, `projects`, `calendar`, `activity`, `workspace`, `settings`, `notifications`, `messages`, and `users`. The primary sidebar navigation (Overview, My Tasks, Projects, Calendar, Activity, Settings) is defined in `config/route.ts`.
 
 ## Tech stack
 
 - [Next.js](https://nextjs.org/) 16 with the App Router
 - [React](https://react.dev/) 19
-- TypeScript for the authentication UI (`strict` mode)
+- TypeScript (`strict` mode)
 - [Tailwind CSS](https://tailwindcss.com/) 4
+- [Supabase](https://supabase.com/) for authentication
 - [React Icons](https://react-icons.github.io/react-icons/)
 - `uuid` for task identifiers
-- React Context for task, project, and theme state management
+- React Context for task, project, workspace, and theme state management
 
 ## Getting started
 
@@ -57,6 +76,7 @@ Form rules are centralized in `components/auth/auth-validation.ts`. The auth rou
 
 - Node.js 20.9 or later
 - npm
+- A Supabase project (for authentication)
 
 ### Install and run
 
@@ -64,6 +84,11 @@ Form rules are centralized in `components/auth/auth-validation.ts`. The auth rou
 git clone https://github.com/geliettech/track.git
 cd track
 npm install
+```
+
+Copy `.env.sample` to `.env.local` and fill in your Supabase URL and publishable key, then:
+
+```bash
 npm run dev
 ```
 
@@ -82,53 +107,81 @@ The production server runs on [http://localhost:3000](http://localhost:3000) by 
 
 ```text
 app/
-  (dashboard)/
-    activity/page.jsx
-    calendar/page.jsx
-    layout.jsx
-    messages/page.jsx
-    notifications/page.jsx
-    overview/page.jsx
-    projects/page.jsx
-    settings/page.jsx
-    users/page.jsx
-    workspace/page.jsx
   (auth)/
-    auth/callback/page.tsx
-    auth/error/page.tsx
-    forgot-password/page.tsx
     layout.tsx
+    forgot-password/page.tsx
     login/page.tsx
     register/page.tsx
     reset-password/page.tsx
-    sign-out/page.tsx
-    unauthorized/page.tsx
+    verify-email/expired/page.tsx
     verify-email/page.tsx
+  (dashboard)/
+    layout.tsx
+    activity/page.tsx
+    calendar/page.tsx
+    messages/page.tsx
+    notifications/page.tsx
+    overview/page.tsx
+    projects/page.tsx
+    settings/page.tsx
+    tasks/page.tsx
+    users/page.tsx
+    workspace/page.tsx
+  auth/
+    callback/page.tsx
+    confirm/route.ts
+    error/page.tsx
   globals.css
-  layout.js
-  page.js
-tsconfig.json
+  layout.tsx
+  page.tsx
+config/
+  route.ts
 components/
-  TaskBoard/
-    TaskBoard.jsx
-    TaskCard.jsx
-  TaskDialog.jsx
+  auth/
+    AuthCompletion.tsx
+    AuthForm.tsx
+    AuthLayout.tsx
+    AuthLoading.tsx
+    AuthMessage.tsx
+    AuthNotice.tsx
+    AuthSubmitButton.tsx
+    PasswordStrength.tsx
+    VerifyEmailPanel.tsx
+    auth-validation.ts
+  billing/
+    UpgradeModal.tsx
   layout/
-    DashboardShell.jsx
-    Header.jsx
-    Sidebar.jsx
+    DashboardShell.tsx
+    Header.tsx
+    Sidebar.tsx
+    WorkspaceSwitcher.tsx
+  projects/
+    ProjectDialog.tsx
+  TaskBoard/
+    TaskBoard.tsx
+    TaskCard.tsx
+  ConfirmDialog.tsx
+  TaskDetailModal.tsx
+  TaskDialog.tsx
 context/
-  DefaultTasks.jsx
-  ProjectContext.jsx
-  TaskContext.jsx
-  ThemeContext.jsx
-public/
-  sideBar-icons/
+  DefaultTasks.ts
+  ProjectContext.tsx
+  Projects.ts
+  TaskContext.tsx
+  ThemeContext.tsx
+  WorkspaceContext.tsx
+  types.ts
+lib/
+  supabase/
+    client.ts
+    proxy.ts
+    server.ts
+proxy.ts
 ```
 
 ## Data and privacy
 
-Track does not send task or project information to a server. Data is stored locally in the browser under keys such as `tasks`, `activity`, and project-related state. Clearing site data removes the saved items, and the app restores the built-in sample content when no saved data is available.
+Task, project, workspace, and activity data are stored locally in the browser under keys such as `tasks`, `activity`, `projects`, `track_workspaces`, and `track_active_workspace`. Clearing site data removes the saved items, and the app restores the built-in sample content when no saved data is available. Authentication credentials and sessions are handled by Supabase and are not stored in application `localStorage` keys.
 
 ## Deployment
 
@@ -140,4 +193,4 @@ npm run build
 npm run start
 ```
 
-For production hosting, configure the platform to run the app from the project root and serve the built Next.js output.
+Configure the `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` environment variables in your hosting platform, and run the app from the project root.
