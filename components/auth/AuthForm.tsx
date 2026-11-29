@@ -1,4 +1,5 @@
-"use client";
+	// Authentication form (shared by login and registration)
+  "use client";
 
 import { useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";

@@ -1,3 +1,4 @@
+// Server-side Supabase client with cookies
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 

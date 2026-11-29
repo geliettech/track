@@ -1,3 +1,4 @@
+// Next.js request proxy
 import { type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/proxy'
 
