@@ -4,6 +4,11 @@ import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import DashboardShell from "@/components/layout/DashboardShell";
 
+import { WorkspaceProvider } from "@/context/WorkspaceContext";
+import { ProjectProvider } from "@/context/ProjectContext";
+import { TaskProvider } from "@/context/TaskContext";
+import UpgradeModal from "@/components/billing/UpgradeModal";
+
 export default async function WorkspaceLayout({
   children,
 }: {
@@ -18,8 +23,13 @@ export default async function WorkspaceLayout({
   }
 
   return (
-    <DashboardShell>
-      {children}
-    </DashboardShell>
+    <WorkspaceProvider>
+      <ProjectProvider>
+        <TaskProvider>
+          <DashboardShell>{children}</DashboardShell>
+          <UpgradeModal />
+        </TaskProvider>
+      </ProjectProvider>
+    </WorkspaceProvider>
   );
 }
