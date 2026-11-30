@@ -10,6 +10,7 @@ import {
   updateProjectDb,
 } from "@/lib/supabase/db";
 import type { Project, ProjectUpdate } from "./types";
+import { useWorkspace } from "./WorkspaceContext";
 
 type ProjectContextValue = {
   projects: Project[];
@@ -27,6 +28,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [storageError, setStorageError] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
+  const { activeWorkspace } = useWorkspace();
+  const canCreate = activeWorkspace.role.toLowerCase() !== "member";
 
   useEffect(() => {
     let mounted = true;
@@ -69,6 +72,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const createProject = useCallback(
     (name: string, description: string, deadline = "", color?: string): Project => {
+      if (!canCreate) {
+        throw new Error("Only admins and owners can create projects.");
+      }
       const cleanName = name.trim();
       if (!cleanName) throw new Error("Enter a name for your project.");
       if (projects.some((project) => project.name.toLowerCase() === cleanName.toLowerCase())) {
@@ -95,7 +101,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
       return project;
     },
-    [projects, userId, persistError]
+    [projects, userId, persistError, canCreate]
   );
 
   const updateProject = useCallback(

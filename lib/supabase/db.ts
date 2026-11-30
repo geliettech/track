@@ -5,6 +5,11 @@
 import { createClient } from "./client";
 import type {
   ActivityEvent,
+  ChatMessage,
+  Conversation,
+  ConversationInput,
+  MemberInput,
+  MemberStatus,
   Project,
   ProjectUpdate,
   Task,
@@ -13,6 +18,7 @@ import type {
   TaskStatus,
   TaskUpdate,
   Workspace,
+  WorkspaceMember,
   WorkspaceTier,
 } from "@/context/types";
 
@@ -82,6 +88,41 @@ export type DbProfile = {
   updated_at: string;
 };
 
+export type DbWorkspaceMember = {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: MemberStatus;
+  avatar_color: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DbConversation = {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  participant_name: string;
+  participant_initials: string;
+  participant_role: string;
+  participants: string[];
+  project: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DbMessage = {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  sender: string;
+  body: string;
+  created_at: string;
+};
+
 function mapTask(db: DbTask): Task {
   return {
     id: db.id,
@@ -126,6 +167,41 @@ function mapWorkspace(db: DbWorkspace): Workspace {
     avatarColor: db.avatar_color,
     membersCount: db.members_count,
     description: db.description,
+  };
+}
+
+function mapMember(db: DbWorkspaceMember): WorkspaceMember {
+  return {
+    id: db.id,
+    workspaceId: db.workspace_id,
+    name: db.name,
+    email: db.email,
+    role: db.role,
+    status: db.status,
+    avatarColor: db.avatar_color,
+  };
+}
+
+function mapMessage(db: DbMessage): ChatMessage {
+  return {
+    id: db.id,
+    conversationId: db.conversation_id,
+    sender: db.sender,
+    text: db.body,
+    createdAt: db.created_at,
+  };
+}
+
+function mapConversation(db: DbConversation, messages: ChatMessage[]): Conversation {
+  return {
+    id: db.id,
+    workspaceId: db.workspace_id,
+    participantName: db.participant_name,
+    participantInitials: db.participant_initials,
+    participantRole: db.participant_role,
+    participants: db.participants ?? [],
+    project: db.project,
+    messages,
   };
 }
 
@@ -502,6 +578,195 @@ export async function seedWorkspacesDb(userId: string, workspaces: Workspace[]):
 }
 
 /** Deletes all dashboard data for a user (used by "Reset workspace"). */
+// ---------------------------------------------------------------------------
+// Workspace members
+// ---------------------------------------------------------------------------
+
+function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export async function fetchMembers(
+  userId: string,
+  workspaceId: string
+): Promise<WorkspaceMember[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("workspace_members")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map(mapMember);
+}
+
+export async function createMemberDb(
+  userId: string,
+  workspaceId: string,
+  input: MemberInput
+): Promise<WorkspaceMember> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("workspace_members")
+    .insert({
+      user_id: userId,
+      workspace_id: workspaceId,
+      name: input.name.trim(),
+      email: input.email.trim(),
+      role: input.role.trim() || "Member",
+      status: input.status ?? "active",
+      avatar_color: input.avatarColor ?? "#6366f1",
+    })
+    .select()
+    .single();
+  if (error || !data) throw error ?? new Error("Failed to add member.");
+  return mapMember(data);
+}
+
+export async function updateMemberDb(
+  userId: string,
+  id: string,
+  updates: Partial<Pick<WorkspaceMember, "name" | "email" | "role" | "status">>
+): Promise<void> {
+  const supabase = createClient();
+  const payload: Partial<DbWorkspaceMember> = {};
+  if (updates.name !== undefined) payload.name = updates.name;
+  if (updates.email !== undefined) payload.email = updates.email;
+  if (updates.role !== undefined) payload.role = updates.role;
+  if (updates.status !== undefined) payload.status = updates.status;
+  const { error } = await supabase
+    .from("workspace_members")
+    .update(payload)
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+export async function deleteMemberDb(userId: string, id: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("workspace_members")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Conversations & messages
+// ---------------------------------------------------------------------------
+
+export async function fetchConversations(
+  userId: string,
+  workspaceId: string
+): Promise<Conversation[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("conversations")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("workspace_id", workspaceId)
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+
+  const conversations = (data ?? []) as DbConversation[];
+  if (conversations.length === 0) return [];
+
+  const ids = conversations.map((c) => c.id);
+  const { data: messageRows, error: messageError } = await supabase
+    .from("messages")
+    .select("*")
+    .in("conversation_id", ids)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true });
+  if (messageError) throw messageError;
+
+  const byConversation = new Map<string, ChatMessage[]>();
+  for (const row of (messageRows ?? []) as DbMessage[]) {
+    const list = byConversation.get(row.conversation_id) ?? [];
+    list.push(mapMessage(row));
+    byConversation.set(row.conversation_id, list);
+  }
+
+  return conversations.map((c) => mapConversation(c, byConversation.get(c.id) ?? []));
+}
+
+export async function createConversationDb(
+  userId: string,
+  workspaceId: string,
+  input: ConversationInput
+): Promise<Conversation> {
+  const supabase = createClient();
+  const names = input.participants.map((p) => p.trim()).filter(Boolean);
+  const label = names.join(", ");
+  const initials =
+    names.length === 0
+      ? "?"
+      : names.length === 1
+        ? initialsFromName(names[0])
+        : names
+            .slice(0, 2)
+            .map((n) => n.charAt(0).toUpperCase())
+            .join("");
+  const { data, error } = await supabase
+    .from("conversations")
+    .insert({
+      user_id: userId,
+      workspace_id: workspaceId,
+      participant_name: label,
+      participant_initials: initials,
+      participant_role: "",
+      participants: names,
+      project: input.project.trim(),
+    })
+    .select()
+    .single();
+  if (error || !data) throw error ?? new Error("Failed to create conversation.");
+  return mapConversation(data, []);
+}
+
+export async function deleteConversationDb(userId: string, id: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("conversations")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+export async function sendMessageDb(
+  userId: string,
+  conversationId: string,
+  sender: string,
+  text: string
+): Promise<ChatMessage> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("messages")
+    .insert({
+      user_id: userId,
+      conversation_id: conversationId,
+      sender,
+      body: text.trim(),
+    })
+    .select()
+    .single();
+  if (error || !data) throw error ?? new Error("Failed to send message.");
+
+  await supabase
+    .from("conversations")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", conversationId)
+    .eq("user_id", userId);
+
+  return mapMessage(data);
+}
+
 export async function deleteAllUserData(userId: string): Promise<void> {
   const supabase = createClient();
   const { error: activityError } = await supabase
@@ -527,6 +792,24 @@ export async function deleteAllUserData(userId: string): Promise<void> {
     .delete()
     .eq("user_id", userId);
   if (projectsError) throw projectsError;
+
+  const { error: messagesError } = await supabase
+    .from("messages")
+    .delete()
+    .eq("user_id", userId);
+  if (messagesError) throw messagesError;
+
+  const { error: conversationsError } = await supabase
+    .from("conversations")
+    .delete()
+    .eq("user_id", userId);
+  if (conversationsError) throw conversationsError;
+
+  const { error: membersError } = await supabase
+    .from("workspace_members")
+    .delete()
+    .eq("user_id", userId);
+  if (membersError) throw membersError;
 
   const { error: workspacesError } = await supabase
     .from("workspaces")

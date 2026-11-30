@@ -9,6 +9,7 @@ import TaskDialog from "@/components/TaskDialog";
 import { routeById } from "@/config/route";
 import { useProjects } from "@/context/ProjectContext";
 import { useTasks } from "@/context/TaskContext";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import type { Task, TaskStatus, TaskInput, TaskUpdate } from "@/context/types";
 import type { DashboardRouteId } from "@/config/route";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -43,6 +44,8 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { tasks, storageError: taskStorageError, createTask, updateTask, deleteTask } = useTasks();
   const { storageError: projectStorageError } = useProjects();
+  const { activeWorkspace } = useWorkspace();
+  const canCreate = activeWorkspace.role.toLowerCase() !== "member";
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -65,12 +68,16 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   }, [router]);
 
   const openTaskDialog = useCallback((details: TaskDialogDetails = {}) => {
+    if (!canCreate) {
+      notify("Only admins and owners can create tasks.");
+      return;
+    }
     setDialog({
       task: details.task,
       status: details.status || "todo",
       project: details.project || selectedProject || undefined,
     });
-  }, [selectedProject]);
+  }, [selectedProject, canCreate]);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -83,8 +90,12 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
       updateTask(dialog.task.id, values);
       notify("Changes saved");
     } else {
-      createTask(values);
-      notify("Task created");
+      try {
+        createTask(values);
+        notify("Task created");
+      } catch (error) {
+        notify(error instanceof Error ? error.message : "Failed to create task.");
+      }
     }
     setDialog(null);
   };
