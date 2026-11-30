@@ -4,6 +4,7 @@ import { FiCheck, FiMoon, FiSun, FiTarget } from "react-icons/fi";
 import { useTheme } from "@/context/ThemeContext";
 import type { ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 
 type AuthLayoutProps = {
   children: ReactNode;
@@ -59,33 +60,21 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
 
       <section className="auth-main">
         <div className="auth-main-top">
-          <a
+          <Link
             className="auth-mobile-brand"
-            href="/overview"
+            href="/"
             aria-label="Track home"
           >
             <span className="auth-brand-mark" aria-hidden="true">
               <FiCheck />
             </span>
             <span>track</span>
-          </a>
-          <button
-            type="button"
-            className="auth-theme-toggle"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
-            title={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
-          >
-            {theme === "light" ? (
-              <FiMoon aria-hidden="true" />
-            ) : (
-              <FiSun aria-hidden="true" />
-            )}
-          </button>
+          </Link>
+         
         </div>
         <div className="auth-main-content">{children}</div>
         <p className="auth-main-foot">
-          © {new Date().getFullYear()} Track <span>·</span> Work, in focus.
+          &copy; {new Date().getFullYear()} Track <span>·</span> Work, in focus.
         </p>
       </section>
     </main>

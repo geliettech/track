@@ -131,9 +131,6 @@ export default function Sidebar({
                 <span className="font-display text-base font-bold tracking-tight text-ink">
                   Track
                 </span>
-                <span className="text-[10px] text-faint font-medium">
-                  Workspace OS
-                </span>
               </div>
             )}
           </Link>
