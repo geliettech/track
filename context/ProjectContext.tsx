@@ -1,8 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { PROJECTS } from "./Projects";
+import {
+  createProjectDb,
+  deleteProjectDb,
+  fetchProjects,
+  getCurrentUser,
+  updateProjectDb,
+} from "@/lib/supabase/db";
 import type { Project, ProjectUpdate } from "./types";
 
 type ProjectContextValue = {
@@ -17,107 +23,147 @@ type ProjectContextValue = {
 const ProjectContext = createContext<ProjectContextValue | null>(null);
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [projects, setProjects] = useState<Project[]>(PROJECTS);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [storageError, setStorageError] = useState("");
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("projects");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const names = new Set(PROJECTS.map((project) => project.name.toLowerCase()));
-          const extraProjects = parsed.filter((project: Project) => {
-            if (!project || typeof project.name !== "string" || !project.name.trim()) return false;
-            const name = project.name.trim().toLowerCase();
-            if (names.has(name)) return false;
-            names.add(name);
-            return true;
-          });
-          setProjects([...PROJECTS, ...extraProjects]);
-        } else if (Array.isArray(parsed.projects)) {
-          setProjects(parsed.projects.filter((project: Project) =>
-            project &&
-            typeof project.name === "string" &&
-            project.name.trim() &&
-            typeof project.description === "string"
-          ));
-        } else {
-          console.error("Saved projects had an invalid format. Restoring default projects.");
-          setStorageError("Saved projects could not be read. Default projects were restored.");
-        }
+    let mounted = true;
+
+    const load = async () => {
+      try {
+        const user = await getCurrentUser();
+        if (!mounted) return;
+        setUserId(user.id);
+
+        const loaded = await fetchProjects(user.id);
+        if (!mounted) return;
+
+        setProjects(loaded);
+        setStorageError("");
+      } catch (error) {
+        if (!mounted) return;
+        console.error("Unable to load saved projects.", error);
+        setStorageError("Unable to load projects from Supabase.");
+        setProjects([]);
+      } finally {
+        if (mounted) setIsLoaded(true);
       }
-    } catch (error) {
-      console.error("Unable to load saved projects.", error);
-      setStorageError("Unable to load projects from this browser.");
-    } finally {
-      setIsLoaded(true);
-    }
+    };
+
+    void load();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  useEffect(() => {
-    if (!isLoaded) return;
-    try {
-      localStorage.setItem("projects", JSON.stringify({ version: 2, projects }));
-      setStorageError("");
-    } catch (error) {
-      console.error("Unable to save projects to browser storage.", error);
-      setStorageError("Unable to save projects. Check your browser storage settings.");
-    }
-  }, [isLoaded, projects]);
+  const persistError = useCallback(
+    (message: string) => {
+      console.error(message);
+      setStorageError(message);
+    },
+    []
+  );
 
-  const createProject = (name: string, description: string, deadline = "", color?: string): Project => {
-    const cleanName = name.trim();
-    if (!cleanName) throw new Error("Enter a name for your project.");
-    if (projects.some((project) => project.name.toLowerCase() === cleanName.toLowerCase())) {
-      throw new Error("A project with that name already exists.");
-    }
-    const colors = ["#8f83ff", "#64b99a", "#e5a464", "#6c9ed3", "#d27ea8"];
-    const project = {
-      name: cleanName,
-      description: description.trim() || "A new project, ready to take shape.",
-      color: color || colors[projects.length % colors.length],
-      deadline,
-    };
-    setProjects((current) => [...current, project]);
-    return project;
-  };
+  const createProject = useCallback(
+    (name: string, description: string, deadline = "", color?: string): Project => {
+      const cleanName = name.trim();
+      if (!cleanName) throw new Error("Enter a name for your project.");
+      if (projects.some((project) => project.name.toLowerCase() === cleanName.toLowerCase())) {
+        throw new Error("A project with that name already exists.");
+      }
+      const colors = ["#8f83ff", "#64b99a", "#e5a464", "#6c9ed3", "#d27ea8"];
+      const project: Project = {
+        name: cleanName,
+        description: description.trim() || "A new project, ready to take shape.",
+        color: color || colors[projects.length % colors.length],
+        deadline,
+      };
 
-  const updateProject = (currentName: string, updates: ProjectUpdate): Project => {
-    const cleanName = updates.name.trim();
-    if (!cleanName) throw new Error("Enter a name for your project.");
-    if (projects.some((project) =>
-      project.name.toLowerCase() === cleanName.toLowerCase() &&
-      project.name !== currentName
-    )) {
-      throw new Error("A project with that name already exists.");
-    }
-    const updatedProject = projects.find((project) => project.name === currentName);
-    if (!updatedProject) throw new Error("This project no longer exists.");
-    const nextProject = {
-      ...updatedProject,
-      name: cleanName,
-      description: updates.description.trim() || "A project, ready to take shape.",
-      deadline: updates.deadline,
-      ...(updates.color ? { color: updates.color } : {}),
-    };
-    setProjects((current) =>
-      current.map((project) => project.name === currentName ? nextProject : project)
-    );
-    return nextProject;
-  };
+      setProjects((current) => [...current, project]);
 
-  const deleteProject = (name: string) => {
-    if (projects.length < 2) throw new Error("Keep at least one project in your workspace.");
-    if (!projects.some((project) => project.name === name)) {
-      throw new Error("This project no longer exists.");
-    }
-    setProjects((current) => current.filter((project) => project.name !== name));
-  };
+      if (userId) {
+        createProjectDb(userId, {
+          name: project.name,
+          description: project.description,
+          deadline: project.deadline,
+          color: project.color,
+        }).catch((error) => persistError(`Failed to save project: ${error.message}`));
+      }
+
+      return project;
+    },
+    [projects, userId, persistError]
+  );
+
+  const updateProject = useCallback(
+    (currentName: string, updates: ProjectUpdate): Project => {
+      const cleanName = updates.name.trim();
+      if (!cleanName) throw new Error("Enter a name for your project.");
+      if (
+        projects.some(
+          (project) =>
+            project.name.toLowerCase() === cleanName.toLowerCase() &&
+            project.name !== currentName
+        )
+      ) {
+        throw new Error("A project with that name already exists.");
+      }
+      const updatedProject = projects.find((project) => project.name === currentName);
+      if (!updatedProject) throw new Error("This project no longer exists.");
+      const nextProject: Project = {
+        ...updatedProject,
+        name: cleanName,
+        description: updates.description.trim() || "A project, ready to take shape.",
+        deadline: updates.deadline,
+        ...(updates.color ? { color: updates.color } : {}),
+      };
+
+      setProjects((current) =>
+        current.map((project) => (project.name === currentName ? nextProject : project))
+      );
+
+      if (userId) {
+        updateProjectDb(userId, currentName, updates).catch((error) =>
+          persistError(`Failed to save project: ${error.message}`)
+        );
+      }
+
+      return nextProject;
+    },
+    [projects, userId, persistError]
+  );
+
+  const deleteProject = useCallback(
+    (name: string) => {
+      if (projects.length < 2) throw new Error("Keep at least one project in your workspace.");
+      if (!projects.some((project) => project.name === name)) {
+        throw new Error("This project no longer exists.");
+      }
+      setProjects((current) => current.filter((project) => project.name !== name));
+
+      if (userId) {
+        deleteProjectDb(userId, name).catch((error) =>
+          persistError(`Failed to delete project: ${error.message}`)
+        );
+      }
+    },
+    [projects, userId, persistError]
+  );
 
   return (
-    <ProjectContext.Provider value={{ projects, createProject, updateProject, deleteProject, isLoaded, storageError }}>
+    <ProjectContext.Provider
+      value={{
+        projects,
+        createProject,
+        updateProject,
+        deleteProject,
+        isLoaded,
+        storageError,
+      }}
+    >
       {children}
     </ProjectContext.Provider>
   );

@@ -18,6 +18,8 @@ import {
 } from "react-icons/fi";
 import { useTheme } from "@/context/ThemeContext";
 import { getTaskProject } from "@/context/Projects";
+import { createClient } from "@/lib/supabase/client";
+import { fetchProfileDb } from "@/lib/supabase/db";
 import type { Task } from "@/context/types";
 import type { DashboardRouteId } from "@/config/route";
 
@@ -54,6 +56,8 @@ export default function Header({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [greeting, setGreeting] = useState("Good morning");
+  const [userName, setUserName] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -79,6 +83,32 @@ export default function Header({
   useEffect(() => {
     const hour = new Date().getHours();
     setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadProfile = async () => {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase.auth.getUser();
+        if (!mounted || !data.user) return;
+        const profile = await fetchProfileDb(data.user.id);
+        if (!mounted) return;
+        setUserName(
+          data.user.user_metadata?.full_name ||
+            profile?.full_name ||
+            data.user.email?.split("@")[0] ||
+            null
+        );
+        setUserEmail(profile?.email || data.user.email || null);
+      } catch {
+        // Profile is optional; fall back to greeting only.
+      }
+    };
+    void loadProfile();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   // Close dropdowns on outside click
@@ -111,9 +141,9 @@ export default function Header({
 
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-sm sm:text-base font-bold text-ink">
-              {greeting}, Jordan
-            </h1>
+              <h1 className="font-display text-sm sm:text-base font-bold text-ink">
+                {greeting}, {userName || ""}
+              </h1>
             <span className="hidden sm:inline-block text-xs text-accent">✦</span>
           </div>
           <p className="text-[11px] sm:text-xs text-muted">
@@ -247,17 +277,19 @@ export default function Header({
             aria-expanded={profileOpen}
           >
             <span className="grid size-6 place-items-center rounded-full bg-accent text-[11px] font-bold text-white">
-              JD
+              {userName ? `${userName.charAt(0)}${userName.charAt(1)}` : ""}
             </span>
-            <span className="hidden lg:inline text-xs font-semibold text-ink">Jordan Davis</span>
+            <span className="hidden lg:inline text-xs font-semibold text-ink">
+              {userName || ""}
+            </span>
             <FiChevronDown size={13} className="text-muted" />
           </button>
 
           {profileOpen && (
             <div className="absolute right-0 top-11 z-50 w-56 rounded-2xl border border-line bg-surface p-2 shadow-xl animate-in fade-in zoom-in-95">
               <div className="px-3 py-2 border-b border-line mb-1">
-                <p className="text-xs font-bold text-ink">Jordan Davis</p>
-                <p className="text-[10px] text-muted">Workspace Owner</p>
+                <p className="text-xs font-bold text-ink">{userName || ""}</p>
+                <p className="text-[10px] text-muted">{userEmail || ""}</p>
               </div>
 
               <button

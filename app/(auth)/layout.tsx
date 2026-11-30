@@ -1,4 +1,4 @@
-import AuthLayout from "@/components/auth/AuthLayout";
+import AuthLayout from "@/components/layout/AuthLayout";
 import type { ReactNode } from "react";
 
 export default function AuthenticationLayout({ children }: { children: ReactNode }) {

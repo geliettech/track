@@ -1,8 +1,16 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Workspace, WorkspaceTier } from "./types";
+import {
+  createWorkspaceDb,
+  fetchActiveWorkspaceId,
+  fetchWorkspaces,
+  getCurrentUser,
+  setActiveWorkspaceId,
+  updateWorkspaceDb,
+} from "@/lib/supabase/db";
 
 const INITIAL_WORKSPACES: Workspace[] = [
   {
@@ -37,6 +45,8 @@ const INITIAL_WORKSPACES: Workspace[] = [
   },
 ];
 
+export { INITIAL_WORKSPACES };
+
 type WorkspaceContextValue = {
   workspaces: Workspace[];
   activeWorkspace: Workspace;
@@ -50,82 +60,153 @@ type WorkspaceContextValue = {
   canAccessFeature: (
     feature: "chat" | "team_collaboration" | "advanced_analytics" | "business_capabilities"
   ) => boolean;
+  isLoaded: boolean;
+  storageError: string;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>(INITIAL_WORKSPACES);
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("ws-personal");
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string>("");
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [upgradeFeatureReason, setUpgradeFeatureReason] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [storageError, setStorageError] = useState("");
 
-  // Load saved state
   useEffect(() => {
-    try {
-      const savedList = localStorage.getItem("track_workspaces");
-      if (savedList) {
-        const parsed = JSON.parse(savedList);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setWorkspaces(parsed);
-        }
+    let mounted = true;
+
+    const load = async () => {
+      try {
+        const user = await getCurrentUser();
+        if (!mounted) return;
+        setUserId(user.id);
+
+        const [loadedWorkspaces, savedActiveId] = await Promise.all([
+          fetchWorkspaces(user.id),
+          fetchActiveWorkspaceId(user.id),
+        ]);
+
+        if (!mounted) return;
+
+        setWorkspaces(loadedWorkspaces);
+        setActiveWorkspaceIdState(
+          savedActiveId && loadedWorkspaces.some((w) => w.id === savedActiveId)
+            ? savedActiveId
+            : loadedWorkspaces.length > 0
+              ? loadedWorkspaces[0].id
+              : ""
+        );
+
+        setStorageError("");
+      } catch (error) {
+        if (!mounted) return;
+        console.error("Failed to load workspaces from Supabase", error);
+        setStorageError("Unable to load workspaces from Supabase.");
+        setWorkspaces([]);
+        setActiveWorkspaceIdState("");
+      } finally {
+        if (mounted) setIsLoaded(true);
       }
-      const savedActive = localStorage.getItem("track_active_workspace");
-      if (savedActive) {
-        setActiveWorkspaceId(savedActive);
-      }
-    } catch (e) {
-      console.error("Failed to read workspaces from localStorage", e);
-    }
+    };
+
+    void load();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  const saveWorkspaces = (list: Workspace[]) => {
-    setWorkspaces(list);
-    try {
-      localStorage.setItem("track_workspaces", JSON.stringify(list));
-    } catch (e) {
-      console.error("Failed to persist workspaces", e);
-    }
-  };
+  const saveWorkspaces = useCallback(
+    (list: Workspace[]) => {
+      setWorkspaces(list);
+    },
+    []
+  );
 
-  const switchWorkspace = (id: string) => {
-    const target = workspaces.find((w) => w.id === id);
-    if (target) {
-      setActiveWorkspaceId(id);
-      try {
-        localStorage.setItem("track_active_workspace", id);
-      } catch (e) {
-        console.error("Failed to save active workspace", e);
+  const persistError = useCallback(
+    (message: string) => {
+      console.error(message);
+      setStorageError(message);
+    },
+    []
+  );
+
+  const switchWorkspace = useCallback(
+    (id: string) => {
+      const target = workspaces.find((w) => w.id === id);
+      if (!target) return;
+      setActiveWorkspaceIdState(id);
+      if (userId) {
+        setActiveWorkspaceId(userId, id).catch((error) =>
+          persistError(`Failed to save active workspace: ${error.message}`)
+        );
       }
-    }
-  };
+    },
+    [workspaces, userId, persistError]
+  );
 
-  const createWorkspace = (name: string, tier: WorkspaceTier = "free"): Workspace => {
-    const colors = ["#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4"];
-    const newWs: Workspace = {
-      id: `ws-${Date.now()}`,
-      name: name.trim(),
-      slug: name.toLowerCase().replace(/[^a-z0-9]/g, "-"),
-      tier,
-      role: "Owner",
-      avatarColor: colors[workspaces.length % colors.length],
-      membersCount: 1,
-      description: "Custom team workspace.",
-    };
-    const nextList = [...workspaces, newWs];
-    saveWorkspaces(nextList);
-    switchWorkspace(newWs.id);
-    return newWs;
-  };
+  const createWorkspace = useCallback(
+    (name: string, tier: WorkspaceTier = "free"): Workspace => {
+      const cleanName = name.trim();
+      if (!cleanName) throw new Error("Enter a name for your workspace.");
+      const colors = ["#6366f1", "#8b5cf6", "#ec4899", "#f59e0b", "#10b981", "#06b6d4"];
+      const slug = cleanName.toLowerCase().replace(/[^a-z0-9]/g, "-");
+      const newWs: Workspace = {
+        id: `ws-${Date.now()}`,
+        name: cleanName,
+        slug,
+        tier,
+        role: "Owner",
+        avatarColor: colors[workspaces.length % colors.length],
+        membersCount: 1,
+        description: "Custom team workspace.",
+      };
+      const nextList = [...workspaces, newWs];
+      saveWorkspaces(nextList);
 
-  const upgradeActiveWorkspace = (tier: WorkspaceTier) => {
-    const nextList = workspaces.map((w) =>
-      w.id === activeWorkspaceId ? { ...w, tier } : w
-    );
-    saveWorkspaces(nextList);
-    setIsUpgradeModalOpen(false);
-    setUpgradeFeatureReason(null);
-  };
+      if (userId) {
+        createWorkspaceDb(userId, {
+          name: newWs.name,
+          slug: newWs.slug,
+          tier: newWs.tier,
+          color: newWs.avatarColor,
+        })
+          .then((created) => {
+            setWorkspaces((current) =>
+              current.map((w) => (w.id === newWs.id ? created : w))
+            );
+            return setActiveWorkspaceId(userId, created.id);
+          })
+          .catch((error) => persistError(`Failed to save workspace: ${error.message}`));
+      }
+
+      switchWorkspace(newWs.id);
+      return newWs;
+    },
+    [workspaces, userId, saveWorkspaces, switchWorkspace, persistError]
+  );
+
+  const upgradeActiveWorkspace = useCallback(
+    (tier: WorkspaceTier) => {
+      const nextList = workspaces.map((w) =>
+        w.id === activeWorkspaceId ? { ...w, tier } : w
+      );
+      saveWorkspaces(nextList);
+
+      if (userId && activeWorkspaceId) {
+        updateWorkspaceDb(userId, activeWorkspaceId, { tier }).catch((error) =>
+          persistError(`Failed to save workspace tier: ${error.message}`)
+        );
+      }
+
+      setIsUpgradeModalOpen(false);
+      setUpgradeFeatureReason(null);
+    },
+    [workspaces, activeWorkspaceId, userId, saveWorkspaces, persistError]
+  );
 
   const openUpgradeModal = (featureReason?: string) => {
     setUpgradeFeatureReason(featureReason || null);
@@ -138,7 +219,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   };
 
   const activeWorkspace =
-    workspaces.find((w) => w.id === activeWorkspaceId) || workspaces[0];
+    workspaces.find((w) => w.id === activeWorkspaceId) ||
+    workspaces[0] ||
+    INITIAL_WORKSPACES[0];
 
   const canAccessFeature = (
     feature: "chat" | "team_collaboration" | "advanced_analytics" | "business_capabilities"
@@ -147,7 +230,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (activeWorkspace.tier === "pro") {
       return feature !== "business_capabilities";
     }
-    // Free tier: only core task management is free
     return false;
   };
 
@@ -164,6 +246,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         openUpgradeModal,
         closeUpgradeModal,
         canAccessFeature,
+        isLoaded,
+        storageError,
       }}
     >
       {children}

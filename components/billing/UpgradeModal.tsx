@@ -117,13 +117,13 @@ export default function UpgradeModal({ onNotify }: { onNotify?: (message: string
                   <FiCheck className="text-emerald-500 shrink-0 mt-0.5" size={14} />
                   <span className="text-ink">Up to 3 active projects</span>
                 </div>
-                <div className="flex items-start gap-2 opacity-50">
-                  <FiLock className="text-faint shrink-0 mt-0.5" size={14} />
-                  <span className="text-muted">No team collaboration or chat</span>
+                <div className="flex items-start gap-2">
+                  <FiCheck className="text-emerald-500 shrink-0 mt-0.5" size={14} />
+                  <span className="text-ink">Cloud-synced workspace data</span>
                 </div>
                 <div className="flex items-start gap-2 opacity-50">
                   <FiLock className="text-faint shrink-0 mt-0.5" size={14} />
-                  <span className="text-muted">Standard local browser storage</span>
+                  <span className="text-muted">No team collaboration or chat</span>
                 </div>
               </div>
             </div>
@@ -161,7 +161,7 @@ export default function UpgradeModal({ onNotify }: { onNotify?: (message: string
 
               <div className="mt-5 mb-6">
                 <span className="font-display text-3xl font-extrabold text-ink">$12</span>
-                <span className="text-xs text-muted"> / user / month</span>
+                <span className="text-xs text-muted"> / month</span>
               </div>
 
               <div className="space-y-3 pt-4 border-t border-line text-xs">
@@ -216,7 +216,7 @@ export default function UpgradeModal({ onNotify }: { onNotify?: (message: string
 
               <div className="mt-5 mb-6">
                 <span className="font-display text-3xl font-extrabold text-ink">$29</span>
-                <span className="text-xs text-muted"> / user / month</span>
+                <span className="text-xs text-muted"> / month</span>
               </div>
 
               <div className="space-y-3 pt-4 border-t border-line text-xs">
