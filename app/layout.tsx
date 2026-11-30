@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ThemeProvider } from "@/context/ThemeContext";
 
 export const metadata: Metadata = {
-  title: "Track | Your work, in focus",
+  title: "Track . Your work, in focus",
   description:
     "A thoughtful workspace for planning, tracking, and finishing your tasks.",
 };
