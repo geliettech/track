@@ -14,6 +14,7 @@ import {
   type AuthValues,
 } from "./auth-validation";
 import { createClient } from "@/lib/supabase/client";
+import { createProfileDb } from "@/lib/supabase/db";
 import { useRouter } from "next/navigation";
 
 type FormCopy = {
@@ -219,6 +220,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
             message: error.message,
           });
           return;
+        }
+
+        if (data.user) {
+          await createProfileDb(data.user.id, values.email, values.name).catch((error) => {
+            console.error("Failed to create profile.", error);
+          });
         }
 
         if (data.user && !data.session) {

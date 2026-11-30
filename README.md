@@ -36,10 +36,11 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 ### Workspace Management
 
 - Dedicated navigation for Overview, My Tasks, Projects, Calendar, Activity, and Settings.
-- Multi-workspace support with workspace creation and switching.
+- Multi-workspace support with workspace creation, switching, and deletion.
+- Workspace deletion with ownership protection (cannot delete your only workspace).
 - Subscription tiers (Free, Pro, and Business) with upgrade modal functionality.
 - Collapsible desktop sidebar and responsive mobile navigation.
-
+- Account settings: profile editing, password change, workspace deletion, and account deletion.
 ### Authentication and Security
 
 - Supabase-powered authentication.
@@ -53,10 +54,12 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 
 - Responsive interface for desktop, tablet, and mobile.
 - Light and dark theme support.
-- Persistent browser-based storage for tasks, projects, workspaces, and activity data.
-- Preloaded sample content for demonstration purposes.
+- **Cloud Data Persistence:** Tasks, projects, workspaces, and activity data are stored in Supabase and synced across devices (replacing browser `localStorage`).
 
-> **Note:** Supabase currently handles authentication. Task, project, workspace, and activity data are stored in the browser using `localStorage`. These features do not yet have database persistence or cloud synchronization.
+> **Note:** Supabase handles both authentication and database persistence. Task, project,
+> workspace, and activity data are stored in Supabase tables scoped to each authenticated user
+> (via Row Level Security), replacing browser `localStorage`. Data syncs across devices once the
+> database schema has been set up (see `scripts/setup-database.sql`).
 
 ---
 
@@ -72,7 +75,8 @@ Built with Next.js, React, TypeScript, and Tailwind CSS, Track provides a modern
 | [React Icons](https://react-icons.github.io/react-icons/) | Icon library |
 | `uuid` | Unique task identifiers |
 | React Context | Application state management |
-| `localStorage` | Browser-based data persistence |
+| \`localStorage\` | Browser theme preference only |
+| Supabase | Cloud database persistence with Row Level Security |
 
 ---
 
@@ -190,8 +194,11 @@ track/
 ├── lib/
 │   └── supabase/
 │       ├── client.ts
+│       ├── db.ts
 │       ├── proxy.ts
 │       └── server.ts
+├── scripts/
+│   └── setup-database.sql
 ├── proxy.ts
 ├── .env.sample
 ├── package.json
@@ -202,25 +209,29 @@ track/
 
 ## Data Storage and Privacy
 
-Track currently uses browser storage for application data.
+Track stores application data in Supabase (cloud database), scoped to each authenticated user
+via Row Level Security, instead of browser `localStorage`.
 
-The following information is persisted locally:
+The following information is persisted in Supabase:
 
-| Data | Storage |
+| Data | Table |
 |---|---|
 | Tasks | `tasks` |
-| Activity feed | `activity` |
+| Activity feed | `activity_events` |
 | Projects | `projects` |
-| Workspaces | `track_workspaces` |
-| Active workspace | `track_active_workspace` |
+| Workspaces | `workspaces` |
+| Active workspace | `user_settings` |
+| User profiles | `profiles` |
 
 ### Important Considerations
 
-- Application data is stored in the user's browser using `localStorage`.
-- Clearing browser site data removes locally persisted application data.
-- Built-in sample content is restored when saved data is unavailable.
-- Authentication credentials and sessions are managed by Supabase.
-- Task and project data are not currently synchronized across devices.
+- Application data is stored in Supabase and is available across devices once signed in.
+- Each user can only read and write their own rows (enforced by Row Level Security).
+- Database tables must be created before data persistence works: run `scripts/setup-database.sql`
+  in the Supabase SQL Editor for your project.
+- Clearing browser site data does not remove cloud data; signing out and back in restores it.
+- New workspaces start empty — there is no pre-loaded sample dataset.
+- Authentication credentials and sessions are managed by Supabase Auth.
 
 ---
 
