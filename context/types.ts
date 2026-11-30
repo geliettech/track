@@ -52,3 +52,47 @@ export type Workspace = {
   membersCount: number;
   description?: string;
 };
+
+export type MemberStatus = "active" | "invited" | "inactive";
+
+export type WorkspaceMember = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  email: string;
+  role: string;
+  status: MemberStatus;
+  avatarColor: string;
+};
+
+export type MemberInput = {
+  name: string;
+  email: string;
+  role: string;
+  status?: MemberStatus;
+  avatarColor?: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  conversationId: string;
+  sender: string;
+  text: string;
+  createdAt: string;
+};
+
+export type Conversation = {
+  id: string;
+  workspaceId: string;
+  participantName: string;
+  participantInitials: string;
+  participantRole: string;
+  participants: string[];
+  project: string;
+  messages: ChatMessage[];
+};
+
+export type ConversationInput = {
+  participants: string[];
+  project: string;
+};

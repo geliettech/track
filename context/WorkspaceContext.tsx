@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { Workspace, WorkspaceTier } from "./types";
 import {
   createWorkspaceDb,
+  deleteWorkspaceDb,
   fetchActiveWorkspaceId,
   fetchWorkspaces,
   getCurrentUser,
@@ -52,6 +53,7 @@ type WorkspaceContextValue = {
   activeWorkspace: Workspace;
   switchWorkspace: (id: string) => void;
   createWorkspace: (name: string, tier?: WorkspaceTier) => Workspace;
+  deleteWorkspace: (id: string) => Promise<void>;
   upgradeActiveWorkspace: (tier: WorkspaceTier) => void;
   isUpgradeModalOpen: boolean;
   upgradeFeatureReason: string | null;
@@ -91,12 +93,33 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
         if (!mounted) return;
 
-        setWorkspaces(loadedWorkspaces);
+        let nextWorkspaces = loadedWorkspaces;
+
+        if (nextWorkspaces.length === 0) {
+          const meta = (user as { user_metadata?: Record<string, unknown> }).user_metadata ?? {};
+          const fullName =
+            (typeof meta.full_name === "string" && meta.full_name) ||
+            user.email?.split("@")[0] ||
+            "User";
+          const firstname = fullName.trim().split(/\s+/)[0] || "User";
+          const defaultName = `${firstname}'s WS`;
+          const created = await createWorkspaceDb(user.id, {
+            name: defaultName,
+            slug: defaultName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+            tier: "free",
+            color: "#6366f1",
+          });
+          nextWorkspaces = [created];
+          await setActiveWorkspaceId(user.id, created.id);
+        }
+
+        setWorkspaces(nextWorkspaces);
         setActiveWorkspaceIdState(
-          savedActiveId && loadedWorkspaces.some((w) => w.id === savedActiveId)
+          savedActiveId &&
+            nextWorkspaces.some((w) => w.id === savedActiveId)
             ? savedActiveId
-            : loadedWorkspaces.length > 0
-              ? loadedWorkspaces[0].id
+            : nextWorkspaces.length > 0
+              ? nextWorkspaces[0].id
               : ""
         );
 
@@ -189,6 +212,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [workspaces, userId, saveWorkspaces, switchWorkspace, persistError]
   );
 
+  const deleteWorkspace = useCallback(
+    async (id: string) => {
+      const target = workspaces.find((w) => w.id === id);
+      if (!target) return;
+
+      setWorkspaces((current) => current.filter((w) => w.id !== id));
+
+      if (userId) {
+        await deleteWorkspaceDb(userId, id).catch((error) =>
+          persistError(`Failed to delete workspace: ${error.message}`)
+        );
+      }
+
+      if (activeWorkspaceId === id) {
+        const remaining = workspaces.filter((w) => w.id !== id);
+        if (remaining.length > 0) {
+          await switchWorkspace(remaining[0].id);
+        }
+      }
+    },
+    [workspaces, activeWorkspaceId, userId, switchWorkspace, persistError]
+  );
+
   const upgradeActiveWorkspace = useCallback(
     (tier: WorkspaceTier) => {
       const nextList = workspaces.map((w) =>
@@ -240,6 +286,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         activeWorkspace,
         switchWorkspace,
         createWorkspace,
+        deleteWorkspace,
         upgradeActiveWorkspace,
         isUpgradeModalOpen,
         upgradeFeatureReason,

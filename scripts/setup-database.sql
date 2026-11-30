@@ -86,6 +86,50 @@ create table if not exists workspaces (
 );
 
 -- ---------------------------------------------------------------------------
+-- Workspace members (collaborators scoped to a workspace)
+-- ---------------------------------------------------------------------------
+create table if not exists workspace_members (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users not null,
+  workspace_id uuid references workspaces(id) on delete cascade not null,
+  name text not null,
+  email text not null,
+  role text not null default 'Member' check (role in ('Member', 'Admin', 'Owner')),
+  status text not null default 'active' check (status in ('active', 'invited', 'inactive')),
+  avatar_color text not null default '#6366f1',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Conversations (direct message threads scoped to a workspace)
+-- ---------------------------------------------------------------------------
+create table if not exists conversations (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users not null,
+  workspace_id uuid references workspaces(id) on delete cascade not null,
+  participant_name text not null,
+  participant_initials text not null default '',
+  participant_role text not null default '',
+  participants text[] not null default '{}',
+  project text not null default '',
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Messages (individual messages within a conversation)
+-- ---------------------------------------------------------------------------
+create table if not exists messages (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users not null,
+  conversation_id uuid references conversations(id) on delete cascade not null,
+  sender text not null default 'You',
+  body text not null default '',
+  created_at timestamptz default now()
+);
+
+-- ---------------------------------------------------------------------------
 -- User settings (e.g. active workspace)
 -- ---------------------------------------------------------------------------
 create table if not exists user_settings (
@@ -105,6 +149,12 @@ create index if not exists activity_events_created_at_idx on activity_events(use
 create index if not exists projects_user_id_idx on projects(user_id);
 create index if not exists workspaces_user_id_idx on workspaces(user_id);
 create index if not exists profiles_id_idx on profiles(id);
+create index if not exists workspace_members_user_id_idx on workspace_members(user_id);
+create index if not exists workspace_members_workspace_id_idx on workspace_members(user_id, workspace_id);
+create index if not exists conversations_user_id_idx on conversations(user_id);
+create index if not exists conversations_workspace_id_idx on conversations(user_id, workspace_id);
+create index if not exists messages_user_id_idx on messages(user_id);
+create index if not exists messages_conversation_id_idx on messages(user_id, conversation_id, created_at);
 
 -- ---------------------------------------------------------------------------
 -- Row Level Security: every row is scoped to its owning user (auth.uid())
@@ -115,6 +165,9 @@ alter table tasks enable row level security;
 alter table activity_events enable row level security;
 alter table workspaces enable row level security;
 alter table user_settings enable row level security;
+alter table workspace_members enable row level security;
+alter table conversations enable row level security;
+alter table messages enable row level security;
 
 -- Profiles
 create policy "Users can view own profile"
@@ -169,3 +222,33 @@ create policy "Users can update own settings"
   on user_settings for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users can delete own settings"
   on user_settings for delete using (auth.uid() = user_id);
+
+-- Workspace members
+create policy "Users can view own workspace members"
+  on workspace_members for select using (auth.uid() = user_id);
+create policy "Users can insert own workspace members"
+  on workspace_members for insert with check (auth.uid() = user_id);
+create policy "Users can update own workspace members"
+  on workspace_members for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users can delete own workspace members"
+  on workspace_members for delete using (auth.uid() = user_id);
+
+-- Conversations
+create policy "Users can view own conversations"
+  on conversations for select using (auth.uid() = user_id);
+create policy "Users can insert own conversations"
+  on conversations for insert with check (auth.uid() = user_id);
+create policy "Users can update own conversations"
+  on conversations for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users can delete own conversations"
+  on conversations for delete using (auth.uid() = user_id);
+
+-- Messages
+create policy "Users can view own messages"
+  on messages for select using (auth.uid() = user_id);
+create policy "Users can insert own messages"
+  on messages for insert with check (auth.uid() = user_id);
+create policy "Users can update own messages"
+  on messages for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "Users can delete own messages"
+  on messages for delete using (auth.uid() = user_id);

@@ -29,14 +29,13 @@ import { useWorkspace } from "@/context/WorkspaceContext";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import {
   deleteAllUserData,
-  deleteWorkspaceDb,
   getCurrentUser,
 } from "@/lib/supabase/db";
 
 export default function SettingsPage() {
   const { theme, setLight, setDark } = useTheme();
   const { notify } = useDashboardShell();
-  const { activeWorkspace, openUpgradeModal, workspaces, switchWorkspace } =
+  const { activeWorkspace, openUpgradeModal, workspaces, switchWorkspace, deleteWorkspace } =
     useWorkspace();
 
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -95,24 +94,11 @@ export default function SettingsPage() {
 
   const handleDeleteWorkspace = async (workspaceId: string) => {
     try {
-      const user = await getCurrentUser();
-      await deleteWorkspaceDb(user.id, workspaceId);
-
-      if (workspaceId === activeWorkspace.id) {
-        const remaining = workspaces.filter((ws) => ws.id !== workspaceId);
-        if (remaining.length > 0) {
-          await switchWorkspace(remaining[0].id);
-          notify(`Deleted workspace. Switched to “${remaining[0].name}”.`);
-        } else {
-          notify("Deleted workspace.");
-        }
-      } else {
-        notify("Workspace deleted.");
-      }
-
-      setWorkspaceToDelete(null);
+      await deleteWorkspace(workspaceId);
+      notify("Workspace deleted.");
     } catch {
       notify("Failed to delete workspace.");
+    } finally {
       setWorkspaceToDelete(null);
     }
   };
@@ -308,8 +294,8 @@ export default function SettingsPage() {
                 {activeWorkspace.tier === "free"
                   ? "Free Starter Plan"
                   : activeWorkspace.tier === "pro"
-                    ? "Pro Team Plan ($12/user/mo)"
-                    : "Business Enterprise Plan ($29/user/mo)"}
+                    ? "Pro Team Plan ($12/mo)"
+                    : "Business Enterprise Plan ($29/mo)"}
               </h3>
               <p className="text-xs text-muted mt-0.5">
                 {activeWorkspace.tier === "free"

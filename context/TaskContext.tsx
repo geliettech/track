@@ -13,6 +13,7 @@ import {
   updateTaskDb,
 } from "@/lib/supabase/db";
 import type { ActivityEvent, Task, TaskAction, TaskInput, TaskStatus, TaskUpdate } from "./types";
+import { useWorkspace } from "./WorkspaceContext";
 
 type TaskContextValue = {
   tasks: Task[];
@@ -37,6 +38,8 @@ export const TaskProvider = ({ children }: TaskProviderProps) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const [storageError, setStorageError] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
+  const { activeWorkspace } = useWorkspace();
+  const canCreate = activeWorkspace.role.toLowerCase() !== "member";
 
   useEffect(() => {
     let mounted = true;
@@ -111,6 +114,9 @@ export const TaskProvider = ({ children }: TaskProviderProps) => {
 
   const createTask = useCallback(
     (taskData: TaskInput): Task => {
+      if (!canCreate) {
+        throw new Error("Only admins and owners can create tasks.");
+      }
       const id = uuidv4();
       const progress = taskData.status === "done" ? 10 : taskData.status === "inprogress" ? 5 : 1;
       const task: Task = {
@@ -133,7 +139,7 @@ export const TaskProvider = ({ children }: TaskProviderProps) => {
       }
       return task;
     },
-    [userId, recordActivity, persistError]
+    [userId, recordActivity, persistError, canCreate]
   );
 
   const addTask = useCallback(

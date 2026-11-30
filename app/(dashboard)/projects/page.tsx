@@ -17,6 +17,7 @@ import {
 } from "react-icons/fi";
 import { useProjects } from "@/context/ProjectContext";
 import { useTasks } from "@/context/TaskContext";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import { useDashboardShell } from "@/components/layout/DashboardShell";
 import ProjectDialog from "@/components/projects/ProjectDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -29,6 +30,8 @@ function ProjectsContent() {
 
   const { projects, createProject, updateProject, deleteProject } = useProjects();
   const { tasks } = useTasks();
+  const { activeWorkspace } = useWorkspace();
+  const canCreate = activeWorkspace.role.toLowerCase() !== "member";
   const { openTaskDialog, notify } = useDashboardShell();
 
   const [selectedProjectName, setSelectedProjectName] = useState<string | null>(initialName);
@@ -240,8 +243,15 @@ function ProjectsContent() {
 
             <button
               type="button"
-              onClick={() => setDialogProject("new")}
-              className="cursor-pointer inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-white shadow-xs hover:bg-accent-hover transition-colors self-start sm:self-auto"
+              onClick={() => {
+                if (!canCreate) {
+                  notify("Only admins and owners can create projects.");
+                  return;
+                }
+                setDialogProject("new");
+              }}
+              disabled={!canCreate}
+              className="cursor-pointer inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-white shadow-xs hover:bg-accent-hover transition-colors self-start sm:self-auto disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <FiPlus size={16} />
               <span>New Project</span>
